@@ -1,0 +1,78 @@
+{
+  "expo": {
+    "name": "GTL HRMS",
+    "slug": "hrms-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "hrms",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "icon": "./assets/images/app-icon.jpg",
+    "splash": {
+      "backgroundColor": "#212A6E"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gsi.hrmsmobile",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/app-icon-foreground.jpg",
+        "backgroundColor": "#212A6E"
+      },
+      "package": "com.gsi.hrmsmobile",
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "sounds": ["./assets/sounds/notification_song_s3.mp3"]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow HRMS Mobile to access your photos to update your profile picture."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.25",
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "./plugins/withAndroidNetworkSecurityConfig"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "a96954cc-0c07-44c6-978b-50d777f360ab"
+      }
+    }
+  }
+}

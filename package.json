@@ -1,0 +1,42 @@
+{
+  "name": "hrms-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HRMS Full Platform Orchestration (Standalone Website + Mobile + MCP/LangGraph AI Stack)",
+  "scripts": {
+    "system:setup": "node scripts/system-cli.mjs setup",
+    "system:setup:force": "node scripts/system-cli.mjs setup --force",
+
+    "docker:build": "node scripts/system-cli.mjs build",
+    "docker:build:all": "node scripts/system-cli.mjs build --all",
+    "docker:up": "node scripts/system-cli.mjs up",
+    "docker:up:all": "node scripts/system-cli.mjs up --all",
+    "docker:down": "node scripts/system-cli.mjs down",
+    "docker:status": "node scripts/system-cli.mjs status",
+    "docker:logs": "node scripts/system-cli.mjs logs",
+    "docker:init-db": "node scripts/system-cli.mjs init-db",
+
+    "ubuntu:build": "node scripts/system-cli.mjs build --target ubuntu",
+    "ubuntu:build:all": "node scripts/system-cli.mjs build --target ubuntu --all",
+    "ubuntu:up": "node scripts/system-cli.mjs up --target ubuntu",
+    "ubuntu:up:all": "node scripts/system-cli.mjs up --target ubuntu --all",
+    "ubuntu:down": "node scripts/system-cli.mjs down --target ubuntu",
+    "ubuntu:status": "node scripts/system-cli.mjs status --target ubuntu",
+    "ubuntu:logs": "node scripts/system-cli.mjs logs --target ubuntu",
+    "ubuntu:init-db": "node scripts/system-cli.mjs init-db --target ubuntu",
+
+    "wsl:build": "node scripts/system-cli.mjs build --target wsl",
+    "wsl:build:all": "node scripts/system-cli.mjs build --target wsl --all",
+    "wsl:up": "node scripts/system-cli.mjs up --target wsl",
+    "wsl:up:all": "node scripts/system-cli.mjs up --target wsl --all",
+    "wsl:down": "node scripts/system-cli.mjs down --target wsl",
+    "wsl:status": "node scripts/system-cli.mjs status --target wsl",
+    "wsl:logs": "node scripts/system-cli.mjs logs --target wsl",
+    "wsl:init-db": "node scripts/system-cli.mjs init-db --target wsl",
+
+    "test:website": "cd website && bun test tests/security-rbac.test.ts",
+    "test:mcp": "cd mcp-server && python -m unittest tests/test_security_and_agent.py -v",
+    "test:mobile": "cd mobile && bun run typecheck",
+    "test:chatbot": "cd chatbot-ui && bun run typecheck"
+  }
+}

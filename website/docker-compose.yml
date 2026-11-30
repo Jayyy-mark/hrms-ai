@@ -1,0 +1,23 @@
+services:
+  web-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: gtl-hrms-dev
+
+    restart: unless-stopped
+
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "0"
+      DATABASE_URL: ${DATABASE_URL}
+      AUTH_SECRET: ${AUTH_SECRET}
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+
+    ports:
+      - "127.0.0.1:3030:3000"
+
+    expose:
+      - 3000

@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #faf9f5;
+  --bg-sidebar: #f4f2ec;
+  --bg-card: #ffffff;
+  --border-subtle: #e7e4dc;
+  --text-primary: #1f1e1b;
+  --text-muted: #6e6a63;
+  --accent: #c96442;
+  --accent-soft: #f7ebe6;
+}
+
+[data-theme="dark-slate"] {
+  --bg-canvas: #141518;
+  --bg-sidebar: #1b1d22;
+  --bg-card: #21242b;
+  --border-subtle: #2f333d;
+  --text-primary: #f2f2f0;
+  --text-muted: #9ca3af;
+  --accent: #d97757;
+  --accent-soft: #2e2421;
+}
+
+[data-theme="ocean"] {
+  --bg-canvas: #f6f9fc;
+  --bg-sidebar: #edf3f8;
+  --bg-card: #ffffff;
+  --border-subtle: #dbe5ef;
+  --text-primary: #142230;
+  --text-muted: #5c7084;
+  --accent: #0f6cbd;
+  --accent-soft: #e6f2fc;
+}
+
+[data-theme="gold"] {
+  --bg-canvas: #fbfaf6;
+  --bg-sidebar: #f5f1e6;
+  --bg-card: #ffffff;
+  --border-subtle: #e8e0cc;
+  --text-primary: #211d15;
+  --text-muted: #706654;
+  --accent: #b8860b;
+  --accent-soft: #f8f0d8;
+}
+
+[data-theme="rose"] {
+  --bg-canvas: #fdf8fa;
+  --bg-sidebar: #f8edf2;
+  --bg-card: #ffffff;
+  --border-subtle: #eedbe4;
+  --text-primary: #26161e;
+  --text-muted: #7a5c6b;
+  --accent: #c0266a;
+  --accent-soft: #fce8f1;
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.font-serif-display {
+  font-family: Georgia, "Times New Roman", Cambria, serif;
+}

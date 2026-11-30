@@ -1,0 +1,773 @@
+// HRMS - Human Resource Management System
+// Prisma Schema (PostgreSQL / Neon DB ready)
+// Conventions:
+//  - Status fields use String, constrained by TS constants in src/lib/constants.ts
+//  - Currency: MMK (no minor unit) -> all money stored as Integer kyat (exact decimal arithmetic)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Auth & Users ───────────────────────────
+
+// Roles are dynamic: the 5 system roles are seeded automatically and new
+// custom roles can be created by SUPER_ADMIN. User.role stores Role.key.
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique // stable identifier, e.g. "HR", "PAYROLL_OFFICER"
+  name        String
+  nameMy      String?
+  description String?
+  isSystem    Boolean  @default(false) // system roles cannot be deleted
+  permissions String   @db.Text // JSON matrix: { moduleKey: { view: bool, create: bool, update: bool, delete: bool } }
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  name           String
+  nameMy         String?
+  role           String    @default("EMPLOYEE") // SUPER_ADMIN | ADMIN | HR | MANAGER | EMPLOYEE | custom
+  permissions    String?   @db.Text // JSON: per-module overrides
+  isActive       Boolean   @default(true)
+  sessionVersion Int       @default(1) // bumped on password change / deactivation / role change
+  lastLoginAt    DateTime?
+  employeeId     String?   @unique
+  employee       Employee? @relation(fields: [employeeId], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  auditLogs             AuditLog[]
+  notifications         Notification[]
+  announcements         Announcement[]
+  reviewedLeaves        LeaveRequest[]        @relation("LeaveReviewer")
+  processedPayrolls     Payroll[]             @relation("PayrollProcessor")
+  trainingsTaught       Training[]            @relation("TrainingInstructor")
+  assetActions          AssetAssignment[]     @relation("AssetActor")
+  reviewedAssetRequests AssetRequest[]        @relation("AssetRequestReviewer")
+  candidatesReviewed    RecruitmentActivity[] @relation("ActivityActor")
+  refreshTokens         RefreshToken[]
+  aiChatSessions        AiChatSession[]
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId  String    // shared across a rotation chain for replay detection
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  device    String?
+  ip        String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model OAuthClient {
+  id          String    @id @default(cuid())
+  clientId    String    @unique // e.g. "hr-mcp-production"
+  name        String
+  description String?
+  secretHash  String
+  scopes      String    @db.Text // space-separated or JSON array of granted scopes
+  isActive    Boolean   @default(true)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// ─────────────────────────── Organization ───────────────────────────
+
+// Group structure: a holding company can own child companies (subsidiaries).
+model Company {
+  id             String          @id @default(cuid())
+  name           String          @unique
+  nameMy         String?
+  code           String          @unique
+  description    String?
+  isActive       Boolean         @default(true)
+  parentId       String?
+  parent         Company?        @relation("CompanyTree", fields: [parentId], references: [id])
+  children       Company[]       @relation("CompanyTree")
+  departments    Department[]
+  assets         Asset[]
+  assetRequests  AssetRequest[]
+  drivers        Driver[]
+  documents      DocumentFile[]
+  announcements  Announcement[]
+  shifts         Shift[]
+  trainings      Training[]
+  payrollPeriods PayrollPeriod[]
+  holidays       Holiday[]
+  leaveTypes     LeaveType[]
+  auditLogs      AuditLog[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([parentId])
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  nameMy      String?
+  code        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  headId      String?
+  head        Employee? @relation("DeptHead", fields: [headId], references: [id])
+  parentId    String?
+  parent      Department?  @relation("DeptTree", fields: [parentId], references: [id])
+  children    Department[] @relation("DeptTree")
+  companyId   String?
+  company     Company? @relation(fields: [companyId], references: [id])
+  employees   Employee[]
+  positions   Position[]
+  jobOpenings JobOpening[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([parentId])
+  @@index([companyId])
+}
+
+model Position {
+  id           String     @id @default(cuid())
+  title        String
+  titleMy      String?
+  code         String     @unique
+  level        Int        @default(1) // 1=Junior ... 5=Director
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  employees    Employee[]
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+// ─────────────────────────── Employees ───────────────────────────
+
+model Employee {
+  id               String    @id @default(cuid())
+  employeeNo       String    @unique // e.g. EMP-0001
+  firstName        String
+  lastName         String
+  fullNameMy       String?   // Myanmar script name
+  email            String    @unique
+  phone            String?
+  dateOfBirth      DateTime?
+  gender           String?   // MALE | FEMALE | OTHER
+  maritalStatus    String?   // SINGLE | MARRIED | DIVORCED | WIDOWED
+  nationality      String?   @default("Myanmar")
+  nrcNo            String?   // National Registration Card
+  address          String?
+  photoUrl         String?
+  joinDate         DateTime
+  status           String    @default("ACTIVE") // ACTIVE|RETIRED|RESIGNED|TRANSFERRED|SUSPENDED|DECEASED|OTHER
+  employmentType   String    @default("FULL_TIME") // FULL_TIME|PART_TIME|CONTRACT|INTERN
+  baseSalary       Int       @default(0) // MMK kyat / month
+  departmentId     String?
+  department       Department? @relation(fields: [departmentId], references: [id])
+  positionId       String?
+  position         Position?  @relation(fields: [positionId], references: [id])
+  managerId        String?
+  manager          Employee?  @relation("EmpManager", fields: [managerId], references: [id])
+  subordinates     Employee[] @relation("EmpManager")
+  departmentsLed   Department[] @relation("DeptHead")
+  bankName         String?
+  bankAccountNo    String?
+  emergencyContact String?
+  emergencyPhone   String?
+  isDeleted        Boolean   @default(false)
+  user             User?
+  attendances      Attendance[]
+  historyRecords   EmploymentHistory[]
+  leaveRequests    LeaveRequest[]
+  leaveBalances    LeaveBalance[]
+  shiftAssignments ShiftAssignment[]
+  payrollItems     PayrollItem[]
+  payrolls         Payroll[]
+  documentFiles    DocumentFile[]
+  assetAssignments AssetAssignment[]
+  assetRequests    AssetRequest[]
+  trainingEnrollments TrainingEnrollment[]
+  performanceReviews  PerformanceReview[] @relation("Reviewee")
+  reviewsGiven        PerformanceReview[] @relation("Reviewer")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([departmentId])
+  @@index([status])
+}
+
+model EmploymentHistory {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  type        String   // PROMOTION | TRANSFER | SALARY_CHANGE | POSITION_CHANGE
+  fromTitle   String?
+  toTitle     String?
+  fromDept    String?
+  toDept      String?
+  fromSalary  Int?
+  toSalary    Int?
+  effectiveDate DateTime
+  note        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([employeeId])
+}
+
+// ─────────────────────────── Attendance ───────────────────────────
+
+model Attendance {
+  id            String    @id @default(cuid())
+  employeeId    String
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+  date          DateTime
+  checkIn       DateTime?
+  checkOut      DateTime?
+  status        String    @default("ABSENT") // PRESENT|LATE|HALF_DAY|ABSENT|ON_LEAVE|HOLIDAY
+  workHours     Float     @default(0)
+  overtimeHours Float     @default(0)
+  lateMinutes   Int       @default(0)
+  note          String?
+  isCorrected   Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+// ─────────────────────────── Leave ───────────────────────────
+
+model LeaveType {
+  id                String         @id @default(cuid())
+  name              String         @unique
+  nameMy            String?
+  defaultDays       Int            @default(10)
+  isPaid            Boolean        @default(true)
+  requiresDocument  Boolean        @default(false)
+  color             String         @default("#8B008B")
+  isActive          Boolean        @default(true)
+  companyId         String?
+  company           Company?       @relation(fields: [companyId], references: [id])
+  leaveRequests     LeaveRequest[]
+  leaveBalances     LeaveBalance[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([companyId])
+}
+
+model LeaveRequest {
+  id           String    @id @default(cuid())
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+  leaveTypeId  String
+  leaveType    LeaveType @relation(fields: [leaveTypeId], references: [id])
+  startDate    DateTime
+  endDate      DateTime
+  days         Float
+  reason       String
+  status       String    @default("PENDING") // PENDING|APPROVED|REJECTED|CANCELLED
+  reviewedById String?
+  reviewedBy   User?     @relation("LeaveReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status])
+  @@index([employeeId])
+}
+
+model LeaveBalance {
+  id           String    @id @default(cuid())
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+  leaveTypeId  String
+  leaveType    LeaveType @relation(fields: [leaveTypeId], references: [id])
+  year         Int
+  entitledDays Float
+  usedDays     Float     @default(0)
+
+  @@unique([employeeId, leaveTypeId, year])
+}
+
+model Holiday {
+  id        String   @id @default(cuid())
+  name      String
+  nameMy    String?
+  date      DateTime @unique
+  isActive  Boolean  @default(true)
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  @@index([companyId])
+}
+
+// ─────────────────────────── Shift / Schedule ───────────────────────────
+
+model Shift {
+  id           String            @id @default(cuid())
+  name         String            @unique
+  nameMy       String?
+  startTime    String            // "09:00"
+  endTime      String            // "17:30"
+  breakMinutes Int               @default(60)
+  graceMinutes Int               @default(15) // late grace period
+  color        String            @default("#8B008B")
+  isActive     Boolean           @default(true)
+  companyId    String?
+  company      Company?          @relation(fields: [companyId], references: [id])
+  assignments  ShiftAssignment[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([companyId])
+}
+
+model ShiftAssignment {
+  id         String   @id @default(cuid())
+  shiftId    String
+  shift      Shift    @relation(fields: [shiftId], references: [id])
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  date       DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([employeeId, date])
+}
+
+// ─────────────────────────── Payroll ───────────────────────────
+
+model PayrollPeriod {
+  id        String    @id @default(cuid())
+  name      String    @unique // "2025-01"
+  startDate DateTime
+  endDate   DateTime
+  status    String    @default("DRAFT") // DRAFT|PROCESSING|APPROVED|PAID
+  companyId String?
+  company   Company?  @relation(fields: [companyId], references: [id])
+  payrolls  Payroll[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([companyId])
+}
+
+model Payroll {
+  id           String        @id @default(cuid())
+  periodId     String
+  period       PayrollPeriod @relation(fields: [periodId], references: [id])
+  employeeId   String
+  employee     Employee      @relation(fields: [employeeId], references: [id])
+  baseSalary   Int
+  allowances   Int           @default(0) // total allowances in kyat
+  overtimePay  Int           @default(0)
+  bonus        Int           @default(0)
+  deductions   Int           @default(0) // total deductions in kyat
+  taxAmount    Int           @default(0)
+  netPay       Int
+  status       String        @default("PENDING") // PENDING|APPROVED|PAID
+  processedById String?
+  processedBy  User?         @relation("PayrollProcessor", fields: [processedById], references: [id])
+  paidAt       DateTime?
+  note         String?
+  items        PayrollItem[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([periodId, employeeId])
+}
+
+model PayrollItem {
+  id        String  @id @default(cuid())
+  payrollId String
+  payroll   Payroll @relation(fields: [payrollId], references: [id])
+  type      String  // EARNING | ALLOWANCE | OVERTIME | BONUS | DEDUCTION | TAX
+  label     String
+  amount    Int
+  employeeRef String? // link back for query convenience
+  employee  Employee? @relation(fields: [employeeRef], references: [id])
+  createdAt DateTime @default(now())
+}
+
+// ─────────────────────────── Recruitment ───────────────────────────
+
+model JobOpening {
+  id           String   @id @default(cuid())
+  title        String
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  description  String?
+  requirements String?
+  openings     Int      @default(1)
+  salaryMin    Int?
+  salaryMax    Int?
+  status       String   @default("OPEN") // OPEN|ON_HOLD|CLOSED
+  closingDate  DateTime?
+  candidates   Candidate[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Candidate {
+  id           String     @id @default(cuid())
+  jobOpeningId String
+  jobOpening   JobOpening @relation(fields: [jobOpeningId], references: [id])
+  name         String
+  email        String?
+  phone        String?
+  resumeUrl    String?
+  coverLetter  String?
+  stage        String     @default("NEW") // NEW|SCREENING|INTERVIEW|OFFER|HIRED|REJECTED
+  rating       Int?       // 1-5
+  note         String?
+  interviews   Interview[]
+  activities   RecruitmentActivity[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Interview {
+  id          String   @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  round       Int      @default(1)
+  scheduledAt DateTime
+  mode        String   @default("ONSITE") // ONSITE|ONLINE|PHONE
+  interviewer String?
+  location    String?
+  feedback    String?
+  result      String?  // PASSED|FAILED|PENDING
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RecruitmentActivity {
+  id         String    @id @default(cuid())
+  candidateId String
+  candidate  Candidate @relation(fields: [candidateId], references: [id])
+  action     String    // STAGE_CHANGE | NOTE | INTERVIEW_SCHEDULED
+  detail     String?
+  actorId    String?
+  actor      User?     @relation("ActivityActor", fields: [actorId], references: [id])
+  createdAt  DateTime  @default(now())
+}
+
+// ─────────────────────────── Performance ───────────────────────────
+
+model PerformanceReview {
+  id            String   @id @default(cuid())
+  employeeId    String
+  employee      Employee @relation("Reviewee", fields: [employeeId], references: [id])
+  reviewerId    String
+  reviewer      Employee @relation("Reviewer", fields: [reviewerId], references: [id])
+  period        String   // "2025-H1"
+  rating        Float?   // 1.0 - 5.0
+  strengths     String?
+  improvements  String?
+  goals         String?
+  status        String   @default("DRAFT") // DRAFT|SUBMITTED|ACKNOWLEDGED
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ─────────────────────────── Training ───────────────────────────
+
+model Training {
+  id           String               @id @default(cuid())
+  title        String
+  titleMy      String?
+  description  String?
+  instructorId String?
+  instructor   User?                @relation("TrainingInstructor", fields: [instructorId], references: [id])
+  companyId    String?
+  company      Company?             @relation(fields: [companyId], references: [id])
+  startDate    DateTime
+  endDate      DateTime
+  location     String?
+  capacity     Int                  @default(20)
+  status       String               @default("PLANNED") // PLANNED|ONGOING|COMPLETED|CANCELLED
+  enrollments  TrainingEnrollment[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([companyId])
+}
+
+model TrainingEnrollment {
+  id         String   @id @default(cuid())
+  trainingId String
+  training   Training @relation(fields: [trainingId], references: [id])
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  status     String   @default("ENROLLED") // ENROLLED|COMPLETED|DROPPED
+  score      Float?
+  certificateUrl String?
+  completedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([trainingId, employeeId])
+}
+
+// ─────────────────────────── Documents ───────────────────────────
+
+model DocumentFile {
+  id           String    @id @default(cuid())
+  employeeId   String?
+  employee     Employee? @relation(fields: [employeeId], references: [id])
+  companyId    String?
+  company      Company?  @relation(fields: [companyId], references: [id])
+  departmentId String?
+  title        String
+  category     String    @default("OTHER") // CONTRACT|ID|CERTIFICATE|POLICY|OTHER
+  fileUrl      String
+  storageKey   String?   // MinIO object key when stored in S3/MinIO
+  fileType     String?
+  fileSize     Int?
+  expiresAt    DateTime?
+  uploadedBy   String?
+  isDeleted    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([departmentId])
+}
+
+// ─────────────────────────── Assets ───────────────────────────
+
+model Asset {
+  id            String            @id @default(cuid())
+  assetTag      String            @unique // AST-0001
+  name          String
+  category      String            @default("ELECTRONICS") // ELECTRONICS|FURNITURE|VEHICLE|OTHER
+  subCategory   String?           // CAR|MOTORCYCLE (used when category = VEHICLE)
+  capacity      Int?              // Passenger capacity for vehicles
+  serialNo      String?
+  purchaseDate  DateTime?
+  purchasePrice Int?
+  status        String            @default("AVAILABLE") // AVAILABLE|ASSIGNED|MAINTENANCE|RETIRED
+  condition     String            @default("GOOD") // NEW|GOOD|FAIR|POOR
+  note          String?
+  companyId     String?
+  company       Company?          @relation(fields: [companyId], references: [id])
+  assignments   AssetAssignment[]
+  requests      AssetRequest[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([companyId])
+}
+
+model AssetRequest {
+  id              String    @id @default(cuid())
+  requestNo       String    @unique // REQ-0001
+  employeeId      String
+  employee        Employee  @relation(fields: [employeeId], references: [id])
+  companyId       String?
+  company         Company?  @relation(fields: [companyId], references: [id])
+  category        String    @default("VEHICLE") // VEHICLE|ELECTRONICS|FURNITURE|OTHER
+  vehicleType     String?   // CAR|MOTORCYCLE (when category = VEHICLE)
+  requestDate     DateTime
+  startTime       String?
+  returnTime      String?
+  startLocation   String?
+  endLocation     String?
+  passengers      Int?      @default(1)
+  waitingTime     Boolean   @default(false)
+  purpose         String
+  status          String    @default("PENDING") // PENDING|APPROVED|REJECTED|CANCELLED|RETURNED
+  assignedAssetId String?
+  assignedAsset   Asset?    @relation(fields: [assignedAssetId], references: [id])
+  driverId        String?
+  driver          Driver?   @relation(fields: [driverId], references: [id])
+  reviewedById    String?
+  reviewedBy      User?     @relation("AssetRequestReviewer", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  reviewNote      String?
+  returnedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+  @@index([employeeId])
+  @@index([requestDate])
+  @@index([companyId])
+}
+
+model Driver {
+  id        String         @id @default(cuid())
+  name      String
+  nameMy    String?
+  phone     String
+  licenseNo String?
+  status    String         @default("AVAILABLE") // AVAILABLE|ON_TRIP|OFF_DUTY
+  isActive  Boolean        @default(true)
+  companyId String?
+  company   Company?       @relation(fields: [companyId], references: [id])
+  requests  AssetRequest[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([isActive, status])
+  @@index([companyId])
+}
+
+model AssetAssignment {
+  id          String    @id @default(cuid())
+  assetId     String
+  asset       Asset     @relation(fields: [assetId], references: [id])
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  assignedAt  DateTime  @default(now())
+  returnedAt  DateTime?
+  conditionOut String? 
+  conditionIn String?
+  note        String?
+  actorId     String?
+  actor       User?     @relation("AssetActor", fields: [actorId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// ─────────────────────────── System ───────────────────────────
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  titleMy     String?
+  content     String
+  contentMy   String?
+  isPinned    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  companyId   String?
+  company     Company? @relation(fields: [companyId], references: [id])
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  body      String?
+  type      String   @default("INFO") // INFO|SUCCESS|WARNING|ERROR
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
+
+model AuditLog {
+  id              String   @id @default(cuid())
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id])
+  userName        String?
+  serviceIdentity String?  // e.g. "hr-mcp-production" for OAuth machine calls
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
+  action          String   // CREATE|UPDATE|DELETE|LOGIN|LOGOUT|APPROVE|...
+  entity          String   // "Employee" | "LeaveRequest" | ...
+  entityId        String?
+  detail          String?
+  ip              String?
+  createdAt       DateTime @default(now())
+
+  @@index([entity, createdAt])
+  @@index([companyId, createdAt])
+}
+
+// ─────────────────────────── Optional AI / MCP / RAG ───────────────────────────
+
+model AiProviderConfig {
+  id                  String   @id @default("default")
+  mode                String   @default("online") // online | offline
+  provider            String   @default("openai") // openai | gemini | anthropic | custom
+  llmBaseUrl          String?
+  llmModel            String   @default("gpt-4o-mini")
+  embeddingBaseUrl    String?
+  embeddingModel      String   @default("text-embedding-3-small")
+  encryptedApiKey     String?  @db.Text
+  webSearchEnabled    Boolean  @default(true)
+  webSearchMode       String   @default("provider_native") // provider_native | duckduckgo | searxng | disabled
+  searxngUrl          String?
+  maxSearchesPerTurn  Int      @default(4)
+  defaultWeatherCity  String   @default("Yangon, Myanmar")
+  assistantName       String   @default("HRMS Assistant")
+  assistantLogoUrl    String?
+  welcomeGreeting     String?
+  themePreset         String   @default("claude-warm")
+  updatedAt           DateTime @updatedAt
+}
+
+model AiChatSession {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String          @default("New chat")
+  companyId String?         // selected company scope for this chat
+  isPinned  Boolean         @default(false)
+  messages  AiChatMessage[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model AiChatMessage {
+  id          String        @id @default(cuid())
+  sessionId   String
+  session     AiChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role        String        // user | assistant | system | tool
+  content     String        @db.Text
+  metadata    String?       @db.Text // JSON: tool calls, citations, pending HITL action
+  createdAt   DateTime      @default(now())
+
+  @@index([sessionId, createdAt])
+}
+
+model RagDocumentIndex {
+  id           String   @id @default(cuid())
+  documentId   String   @unique
+  companyId    String?
+  departmentId String?
+  chunkCount   Int      @default(0)
+  status       String   @default("PENDING") // PENDING | INDEXED | FAILED
+  lastError    String?
+  indexedAt    DateTime?
+  updatedAt    DateTime @updatedAt
+
+  @@index([companyId])
+}

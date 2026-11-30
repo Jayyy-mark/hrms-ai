@@ -1,0 +1,527 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-poppins);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/*
+ * ─────────────────────────────────────────────────────────────
+ *  Base theme — "Humanline" HR Dashboard UI Kit
+ *  Emerald Green #20A070 · Ink Navy · White cards on soft grey
+ *  Derived tints use color-mix() so theme presets (below) only
+ *  need to override --primary and the chart palette.
+ * ─────────────────────────────────────────────────────────────
+ */
+:root {
+  --font-poppins: "Poppins", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-myanmar: "Noto Sans Myanmar", "Padauk", "Myanmar Text", "Pyidaungsu", sans-serif;
+  --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius: 0.75rem;
+  --background: #f3f5f4;
+  --foreground: #101828;
+  --card: #ffffff;
+  --card-foreground: #101828;
+  --popover: #ffffff;
+  --popover-foreground: #101828;
+  --primary: #20a070;            /* Humanline emerald */
+  --primary-foreground: #ffffff;
+  --secondary: #f0f3f1;
+  --secondary-foreground: #344054;
+  --muted: #f0f3f1;
+  --muted-foreground: #667085;
+  --accent: color-mix(in srgb, var(--primary) 10%, #ffffff);
+  --accent-foreground: color-mix(in srgb, var(--primary) 62%, #07301f);
+  --destructive: #e03030;
+  --border: #e7ebe9;
+  --input: #e2e7e4;
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: #8860f8;            /* violet  */
+  --chart-3: #f5c04a;            /* amber   */
+  --chart-4: #98a2b3;            /* slate   */
+  --chart-5: #f89048;            /* orange  */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #344054;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: color-mix(in srgb, var(--primary) 10%, #ffffff);
+  --sidebar-accent-foreground: color-mix(in srgb, var(--primary) 62%, #07301f);
+  --sidebar-border: #edf1ee;
+  --sidebar-ring: var(--primary);
+  /* Brand derivations */
+  --primary-soft: color-mix(in srgb, var(--primary) 12%, #ffffff);
+  --primary-deep: color-mix(in srgb, var(--primary) 62%, #0a2318);
+  --primary-glow: color-mix(in srgb, var(--primary) 55%, #ffffff);
+  /* Status chips (warning / info are fixed hues; success derives from brand) */
+  --warning-bg: #fdf3d7;
+  --warning-fg: #96620a;
+  --info-bg: color-mix(in srgb, #8860f8 12%, #ffffff);
+  --info-fg: color-mix(in srgb, #8860f8 62%, #17123a);
+}
+
+/* ───────── Dark theme — deep navy + brighter emerald ───────── */
+.dark {
+  --background: #0f1420;
+  --foreground: #e7ebf2;
+  --card: #151b28;
+  --card-foreground: #e7ebf2;
+  --popover: #151b28;
+  --popover-foreground: #e7ebf2;
+  --primary: #24b67f;
+  --primary-foreground: #ffffff;
+  --secondary: #1c2432;
+  --secondary-foreground: #c9d2e0;
+  --muted: #1c2432;
+  --muted-foreground: #8b96a8;
+  --accent: color-mix(in srgb, var(--primary) 24%, #10141f);
+  --accent-foreground: color-mix(in srgb, var(--primary) 52%, #ffffff);
+  --destructive: #ef4444;
+  --border: #232c3b;
+  --input: #263041;
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: #9b7bf8;
+  --chart-3: #f5c04a;
+  --chart-4: #7e8ba0;
+  --chart-5: #f89048;
+  --sidebar: #121826;
+  --sidebar-foreground: #c9d2e0;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: color-mix(in srgb, var(--primary) 24%, #10141f);
+  --sidebar-accent-foreground: color-mix(in srgb, var(--primary) 52%, #ffffff);
+  --sidebar-border: #1f2735;
+  --sidebar-ring: var(--primary);
+  --primary-soft: color-mix(in srgb, var(--primary) 18%, #10141f);
+  --primary-deep: color-mix(in srgb, var(--primary) 40%, #070b12);
+  --primary-glow: color-mix(in srgb, var(--primary) 45%, #0f1420);
+  --warning-bg: color-mix(in srgb, #f5c04a 18%, #10141f);
+  --warning-fg: #f0cf7e;
+  --info-bg: color-mix(in srgb, #9b7bf8 20%, #10141f);
+  --info-fg: #c3b0fa;
+}
+
+/* ─────────────── Theme presets (Settings → Theme) ───────────────
+ * Each preset overrides brand color + chart lead; tints, sidebar
+ * accents, rings and chips re-derive automatically via color-mix.  */
+/* Royal Gold — default: gold #D4A017 on ink-black surfaces */
+[data-theme-preset="gold"] {
+  --primary: #c9971c;
+  --chart-1: #c9971c;
+  --chart-2: #3f3a2e;
+  --background: #f4f4f2;
+}
+.dark[data-theme-preset="gold"] {
+  --primary: #e0b02e;
+  --chart-1: #e0b02e;
+}
+
+[data-theme-preset="humanline"] {
+  --primary: #20a070;
+}
+.dark[data-theme-preset="humanline"] {
+  --primary: #24b67f;
+}
+
+[data-theme-preset="violet"] {
+  --primary: #6d4ef0;
+  --chart-1: #6d4ef0;
+}
+.dark[data-theme-preset="violet"] {
+  --primary: #8f76f5;
+  --chart-1: #9b7bf8;
+}
+
+[data-theme-preset="ocean"] {
+  --primary: #2878e8;
+  --chart-1: #2878e8;
+  --chart-2: #f5c04a;
+}
+.dark[data-theme-preset="ocean"] {
+  --primary: #4d94f0;
+  --chart-1: #4d94f0;
+}
+
+[data-theme-preset="sunset"] {
+  --primary: #ea580c;
+  --chart-1: #ea580c;
+  --chart-2: #8860f8;
+}
+.dark[data-theme-preset="sunset"] {
+  --primary: #f89048;
+  --chart-1: #f89048;
+}
+
+[data-theme-preset="rose"] {
+  --primary: #db2777;
+  --chart-1: #db2777;
+  --chart-2: #2878e8;
+}
+.dark[data-theme-preset="rose"] {
+  --primary: #f06ca4;
+  --chart-1: #f06ca4;
+}
+
+[data-theme-preset="slate"] {
+  --primary: #334155;
+  --chart-1: #64748b;
+  --chart-2: #20a070;
+}
+.dark[data-theme-preset="slate"] {
+  --primary: #7c8ba1;
+  --chart-1: #94a3b8;
+}
+
+[data-theme-preset="magenta"] {
+  --primary: #8b008b;
+  --chart-1: #8b008b;
+  --chart-2: #b24bb2;
+}
+.dark[data-theme-preset="magenta"] {
+  --primary: #c75cc7;
+  --chart-1: #c75cc7;
+}
+
+/* Custom accent — set inline via Settings color picker */
+[data-theme-preset="custom"] {
+  --primary: var(--custom-accent, #20a070);
+}
+.dark[data-theme-preset="custom"] {
+  --primary: color-mix(in srgb, var(--custom-accent, #20a070) 82%, #ffffff);
+}
+
+/* ─────────────── Corner radius styles ─────────────── */
+[data-radius="sharp"] { --radius: 0.375rem; }
+[data-radius="soft"]  { --radius: 0.5rem; }
+[data-radius="round"] { --radius: 0.75rem; }
+[data-radius="pill"]  { --radius: 1rem; }
+
+/* ─────────────── Sidebar styles ─────────────── */
+/* "dark": deep navy sidebar in both modes (kit dark screens) */
+[data-sidebar-style="dark"] {
+  --sidebar: #121826;
+  --sidebar-foreground: #c9d2e0;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: color-mix(in srgb, var(--primary) 26%, #121826);
+  --sidebar-accent-foreground: color-mix(in srgb, var(--primary) 30%, #ffffff);
+  --sidebar-border: #1f2735;
+  --sidebar-ring: var(--primary);
+}
+/* "tinted": faint brand wash */
+[data-sidebar-style="tinted"] {
+  --sidebar: color-mix(in srgb, var(--primary) 6%, #ffffff);
+  --sidebar-border: color-mix(in srgb, var(--primary) 12%, #ffffff);
+}
+.dark[data-sidebar-style="tinted"] {
+  --sidebar: color-mix(in srgb, var(--primary) 12%, #0f1420);
+  --sidebar-border: color-mix(in srgb, var(--primary) 18%, #0f1420);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    /* Global font-size control (Settings → Appearance). Tailwind rem units scale with this. */
+    font-size: calc(16px * var(--font-scale, 1));
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-poppins), "Poppins", ui-sans-serif, system-ui, sans-serif;
+  }
+  /* Myanmar script: dedicated font family + slightly smaller size (Myanmar glyphs render visually larger) */
+  .mm-text,
+  [lang="my"] {
+    font-family: var(--font-myanmar), "Noto Sans Myanmar", "Myanmar Text", "Padauk", var(--font-poppins), sans-serif;
+    font-size: 0.94em;
+    line-height: 1.55;
+    /* Burmese runs have few break points — allow wrapping anywhere so long
+       Myanmar text can never blow out a grid track on narrow screens. */
+    overflow-wrap: anywhere;
+  }
+}
+
+@layer utilities {
+  /* Elevated white card (Humanline style: crisp border + soft ink shadow) */
+  .glass-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 10px 28px -14px rgb(16 24 40 / 0.1);
+  }
+  .dark .glass-card {
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    border-color: color-mix(in srgb, var(--border) 80%, transparent);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -14px rgb(0 0 0 / 0.45);
+  }
+  /* Decorative page backdrop — ultra-subtle brand wash */
+  .glass-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(46rem 30rem at 88% -12%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 62%),
+      radial-gradient(40rem 26rem at -8% 108%, color-mix(in srgb, var(--primary) 4%, transparent), transparent 60%),
+      var(--background);
+  }
+  /* Login screen brand gradient (adapts to the active theme preset) */
+  .login-gradient {
+    background: linear-gradient(135deg, var(--primary-deep) 0%, var(--primary) 55%, var(--primary-deep) 100%);
+  }
+  .login-blob {
+    background: color-mix(in srgb, var(--primary-glow) 30%, transparent);
+  }
+  /* Split login — left ink panel with faint grid + brand glow */
+  .login-split {
+    background: #0a0a0b;
+  }
+  .login-grid {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(120% 95% at 30% 42%, black 25%, transparent 78%);
+    -webkit-mask-image: radial-gradient(120% 95% at 30% 42%, black 25%, transparent 78%);
+  }
+  .login-glow {
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--primary) 24%, transparent), transparent);
+  }
+  .login-tile {
+    background: linear-gradient(140deg, color-mix(in srgb, var(--primary) 88%, #ffffff), var(--primary) 55%, color-mix(in srgb, var(--primary) 70%, #000000));
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+}
+
+/* ─────────────────────────── Organization chart ─────────────────────────── */
+
+.org-chart-scope {
+  --org-line: color-mix(in oklab, var(--primary) 40%, transparent);
+  --org-root-bg: color-mix(in oklab, var(--primary) 14%, var(--card));
+  --org-root-border: color-mix(in oklab, var(--primary) 45%, transparent);
+}
+
+.org-tree {
+  width: max-content;
+  min-width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.org-tree-list {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-tree-list > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+}
+
+/* Nested branch: elbow connectors below the parent card */
+.org-tree-branch {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  list-style: none;
+  margin: 0;
+  padding: 28px 0 0;
+}
+
+.org-tree-branch::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 28px;
+  border-left: 1.5px solid var(--org-line);
+}
+
+.org-tree-branch > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 28px 14px 0;
+}
+
+.org-tree-branch > li::before,
+.org-tree-branch > li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 28px;
+  border-top: 1.5px solid var(--org-line);
+}
+
+.org-tree-branch > li::after {
+  right: auto;
+  left: 50%;
+  border-left: 1.5px solid var(--org-line);
+}
+
+.org-tree-branch > li:only-child {
+  padding-top: 0;
+}
+
+.org-tree-branch > li:only-child::before,
+.org-tree-branch > li:only-child::after {
+  display: none;
+}
+
+.org-tree-branch > li:first-child::before {
+  border: none;
+}
+
+.org-tree-branch > li:last-child::after {
+  border: none;
+}
+
+.org-tree-branch > li:first-child::after {
+  border-top-left-radius: 12px;
+}
+
+.org-tree-branch > li:last-child::before {
+  border-right: 1.5px solid var(--org-line);
+  border-top-right-radius: 12px;
+}
+
+/* Node cards */
+.org-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 168px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  text-align: left;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.org-card:hover {
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.09);
+  transform: translateY(-1px);
+}
+
+.org-card-root {
+  background: var(--org-root-bg);
+  border-color: var(--org-root-border);
+}
+
+.org-card-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+
+.org-card-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-card-name svg {
+  flex-shrink: 0;
+  color: color-mix(in oklab, var(--primary) 75%, var(--foreground));
+}
+
+.org-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.org-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: color-mix(in oklab, var(--primary) 80%, var(--foreground));
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.org-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}

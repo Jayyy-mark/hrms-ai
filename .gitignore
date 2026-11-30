@@ -1,0 +1,57 @@
+# ── Secrets & Environment Files (NEVER commit real credentials) ──────────────
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+**/.ai_provider_config.json
+
+# ── TLS Certificates & Private Keys ──────────────────────────────────────────
+website/certs/*.key
+website/certs/*.pem
+website/certs/*.crt
+mobile/certs/*.key
+mobile/certs/*.pem
+mobile/certs/*.crt
+
+# ── Dependencies & Virtual Environments ──────────────────────────────────────
+node_modules/
+**/node_modules/
+venv/
+.venv/
+**/venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ── Build Outputs & Caches ───────────────────────────────────────────────────
+.next/
+**/.next/
+.expo/
+**/.expo/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# ── Local Runtime Data, Uploads & Logs ───────────────────────────────────────
+website/.storage/
+website/db/
+website/public/uploads/
+website/upload/
+website/download/
+website/screenshots/
+website/tool-results/
+website/agent-ctx/
+*.log
+npm-debug.log*
+bun-debug.log*
+
+# ── OS & IDE Files ───────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/

@@ -1,0 +1,14 @@
+venv
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.git
+.env
+.env.*
+*.log
+tests
+mcp_setup_for_production.md
+Dockerfile*
+.dockerignore

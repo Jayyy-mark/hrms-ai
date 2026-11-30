@@ -1,0 +1,29 @@
+services:
+  web-service:
+    image: gtl-hrms-web:${APP_VERSION:-1.0.0}
+    container_name: gtl-hrms-production
+    restart: unless-stopped
+    build:
+      context: ../../
+      dockerfile: Docker/services/web/Dockerfile
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
+      MCP_OAUTH_SECRET: ${MCP_OAUTH_SECRET:?MCP_OAUTH_SECRET is required}
+      AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:?AI_ENCRYPTION_KEY is required}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-hrms_minio}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET:-hrms-files}
+      OPENSEARCH_URL: ${OPENSEARCH_URL:-http://opensearch:9200}
+      COOKIE_SECURE: "true"
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://localhost}
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:3030:3000"
+    expose:
+      - "3000"

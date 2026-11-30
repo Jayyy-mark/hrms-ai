@@ -1,0 +1,59 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+README.md
+.zscripts
+agent-ctx
+db
+download
+examples
+mini-services
+screenshots
+tests
+tool-results
+upload
+
+
+# Git
+.git
+.gitignore
+
+# Dependencies
+node_modules
+**/node_modules
+
+# Next.js build output
+.next
+**/.next
+out
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+npm-debug.log*
+bun-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode
+.idea
+
+# Testing
+coverage
+
+# Docker
+Dockerfile*
+docker-compose*
+.dockerignore
