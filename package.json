@@ -4,6 +4,9 @@
   "private": true,
   "description": "HRMS Full Platform Orchestration (Standalone Website + Mobile + MCP/LangGraph AI Stack)",
   "scripts": {
+    "setup:all": "node scripts/system-cli.mjs bootstrap",
+    "setup:all:fast": "node scripts/system-cli.mjs bootstrap --no-build",
+    "setup:oauth": "node scripts/system-cli.mjs setup-oauth",
     "system:setup": "node scripts/system-cli.mjs setup",
     "system:setup:force": "node scripts/system-cli.mjs setup --force",
 
@@ -16,6 +19,8 @@
     "docker:logs": "node scripts/system-cli.mjs logs",
     "docker:init-db": "node scripts/system-cli.mjs init-db",
 
+    "ubuntu:setup:all": "node scripts/system-cli.mjs bootstrap --target ubuntu",
+    "ubuntu:setup:oauth": "node scripts/system-cli.mjs setup-oauth --target ubuntu",
     "ubuntu:build": "node scripts/system-cli.mjs build --target ubuntu",
     "ubuntu:build:all": "node scripts/system-cli.mjs build --target ubuntu --all",
     "ubuntu:up": "node scripts/system-cli.mjs up --target ubuntu",
@@ -25,6 +30,8 @@
     "ubuntu:logs": "node scripts/system-cli.mjs logs --target ubuntu",
     "ubuntu:init-db": "node scripts/system-cli.mjs init-db --target ubuntu",
 
+    "wsl:setup:all": "node scripts/system-cli.mjs bootstrap --target wsl",
+    "wsl:setup:oauth": "node scripts/system-cli.mjs setup-oauth --target wsl",
     "wsl:build": "node scripts/system-cli.mjs build --target wsl",
     "wsl:build:all": "node scripts/system-cli.mjs build --target wsl --all",
     "wsl:up": "node scripts/system-cli.mjs up --target wsl",

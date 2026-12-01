@@ -6,11 +6,25 @@ A production-hardened Human Resource Management System (HRMS) with multi-company
 
 ---
 
-## One-Command Root NPM Scripts (Ubuntu Host & Windows WSL Docker)
+## One-Command Complete Setup (Everything in 1 Command)
 
-From the project root (`d:\GSI\projects\hrms`), you can set up all secrets, TLS certs, `.env` files, build images, start containers, and initialize the database using `npm run`:
+Run a single command from the project root (`d:\GSI\projects\hrms`) to generate all secrets & TLS certs, sync `.env` files (preserving your `GEMINI_API_KEY`), build & start all Docker services (Website + Postgres + Redis + MinIO + OpenSearch + Nginx + Adminer + Qdrant + MCP Server + Chatbot UI), push & seed the database, index OpenSearch, **provision & verify OAuth 2.0 for the MCP AI Chatbot**, and enable Gemini defaults:
 
-### 1. First-Time System Setup (Generates all secrets, `.env` files & TLS certs)
+```bash
+# Auto-detects Windows (WSL2 Docker) or Ubuntu/Linux
+npm run setup:all
+
+# Or target explicitly:
+npm run wsl:setup:all      # Windows + WSL2 Docker
+npm run ubuntu:setup:all   # Ubuntu / Linux host
+
+# Re-sync & verify OAuth 2.0 only (without rebuilding):
+npm run setup:oauth
+```
+
+### Individual Commands (Optional)
+
+### 1. First-Time Secrets & `.env` Setup Only
 ```bash
 npm run system:setup
 # To regenerate and overwrite all existing secrets:
