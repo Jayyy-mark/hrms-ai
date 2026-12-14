@@ -34,6 +34,9 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   companyPhone: "",
   companyEmail: "",
   companyNrc: "",
+  // Transport & Network Protocol (HTTP for internal/staging, HTTPS for production TLS)
+  appProtocol: "http", // http | https
+  publicBaseUrl: "",
   // Optional MCP AI Chatbot Integration (Website runs 100% standalone when disabled)
   mcpEnabled: "false",
   mcpMaintenanceMessage:
@@ -71,6 +74,7 @@ export async function getPublicSettings() {
     cornerRadius: s.cornerRadius,
     sidebarStyle: s.sidebarStyle,
     currency: s.currency,
+    appProtocol: s.appProtocol === "https" ? "https" : "http",
   };
 }
 

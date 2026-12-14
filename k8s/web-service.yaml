@@ -1,0 +1,162 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-service
+  namespace: hrms
+  labels:
+    app: web-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web-service
+  template:
+    metadata:
+      labels:
+        app: web-service
+        hrms-tier: app
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: web-service
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: web-service
+          image: ghcr.io/jayyy-mark/hrms-web:1.0.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+              name: http
+          env:
+            - name: NODE_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: NODE_ENV
+            - name: NEXT_TELEMETRY_DISABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: NEXT_TELEMETRY_DISABLED
+            - name: HOSTNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: HOSTNAME
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: PORT
+            - name: COOKIE_SECURE
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: COOKIE_SECURE
+            - name: ALLOWED_ORIGINS
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: ALLOWED_ORIGINS
+            - name: MINIO_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: MINIO_ENDPOINT
+            - name: MINIO_ACCESS_KEY
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: MINIO_ROOT_USER
+            - name: MINIO_BUCKET
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: MINIO_BUCKET
+            - name: OPENSEARCH_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: OPENSEARCH_URL
+            - name: OPENSEARCH_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: OPENSEARCH_USERNAME
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: DATABASE_URL
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: REDIS_URL
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: AUTH_SECRET
+            - name: MCP_OAUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_OAUTH_SECRET
+            - name: AI_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: AI_ENCRYPTION_KEY
+            - name: MINIO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MINIO_ROOT_PASSWORD
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: OPENSEARCH_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              cpu: "1500m"
+              memory: 1536Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-service
+  namespace: hrms
+spec:
+  type: ClusterIP
+  selector:
+    app: web-service
+  ports:
+    - port: 3000
+      targetPort: 3000
+      name: http

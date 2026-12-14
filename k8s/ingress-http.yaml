@@ -1,0 +1,31 @@
+# HTTP Ingress for k3s (Traefik default ingress controller on Port 80).
+# Main Website: http://<node-ip>/  |  AI Chatbot UI: http://ai.<node-ip>.nip.io/ or http://<node-ip>:30001
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hrms-http-ingress
+  namespace: hrms
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web-service
+                port:
+                  number: 3000
+    # Optional subdomain routing for Chatbot UI when using DNS / nip.io
+    - host: ai.hrms.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chatbot-ui
+                port:
+                  number: 3001

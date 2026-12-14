@@ -223,6 +223,113 @@ npm run test:chatbot   # Chatbot UI TypeScript check
 
 ---
 
+## Part 4: 3-Machine Kubernetes (`k3s`) Production Deployment (Step-by-Step)
+
+This setup spreads the entire HRMS stack (Website + PostgreSQL + Redis + MinIO + OpenSearch + Qdrant + MCP Server + AI Chatbot UI) across **3 Ubuntu machines** using lightweight **k3s**, starting on **HTTP** and ready to switch to **HTTPS** anytime from Website Settings.
+
+### Cluster Layout (3 Machines)
+
+| Machine | Hostname Label (`hrms-role`) | Workloads Running Here |
+| --- | --- | --- |
+| **Machine 1 (Control Plane)** | `hrms-role=control-core` | k3s Server + Traefik Ingress (`80`/`443`), `postgres`, `redis`, `chatbot-ui`, `web-service` (Replica 1) |
+| **Machine 2 (Worker Data)** | `hrms-role=worker-data` | `minio`, `opensearch`, `web-service` (Replica 2) |
+| **Machine 3 (Worker AI)** | `hrms-role=worker-ai` | `mcp-server` (LangGraph + 24 HR tools), `qdrant` Vector DB |
+
+---
+
+### Step 1 — Install `k3s` on All 3 Ubuntu Machines
+
+**On Machine 1 (Control Plane):**
+```bash
+curl -sfL https://get.k3s.io | sh -
+# Copy the join token for Machines 2 & 3:
+sudo cat /var/lib/rancher/k3s/server/node-token
+# Allow your user to run kubectl without sudo:
+mkdir -p ~/.kube && sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config && sudo chown $USER:$USER ~/.kube/config
+```
+
+**On Machine 2 & Machine 3 (Workers — replace `<M1_IP>` and `<TOKEN>`):**
+```bash
+curl -sfL https://get.k3s.io | K3S_URL=https://<M1_IP>:6443 K3S_TOKEN=<TOKEN> sh -
+```
+
+**Label the 3 Nodes (run on Machine 1):**
+```bash
+kubectl get nodes
+kubectl label node <machine-1-name> hrms-role=control-core --overwrite
+kubectl label node <machine-2-name> hrms-role=worker-data --overwrite
+kubectl label node <machine-3-name> hrms-role=worker-ai --overwrite
+```
+
+*(If running `kubectl` from your Windows laptop instead of Machine 1, copy `/etc/rancher/k3s/k3s.yaml` to `C:\Users\<You>\.kube\config` and replace `127.0.0.1` with `<M1_IP>`.)*
+
+---
+
+### Step 2 — Build & Push Docker Images to GitHub Container Registry (`ghcr.io`)
+
+1. Create a GitHub Classic PAT with `write:packages` + `read:packages` (see [docs/domain-registry-setup.md](docs/domain-registry-setup.md)).
+2. Log in & push all 3 app images (`hrms-web`, `hrms-mcp`, `hrms-chatbot-ui`):
+
+```bash
+export CR_PAT=ghp_your_token_here
+export GITHUB_USER=Jayyy-mark
+echo $CR_PAT | docker login ghcr.io -u $GITHUB_USER --password-stdin
+
+# Build & push all 3 images in one command:
+npm run k8s:build-push
+```
+
+> **Note:** If you push to a different GitHub username than `jayyy-mark`, update the `image:` lines in `k8s/web-service.yaml`, `k8s/init-job.yaml`, `k8s/mcp-server.yaml`, and `k8s/chatbot-ui.yaml` (or pass `--registry ghcr.io/<your-user>`).
+
+---
+
+### Step 3 — Configure `.env` & One-Command Deploy (Auto DB + Auto OAuth 2.0)
+
+1. Put your `GEMINI_API_KEY=...` in root `.env` (optional, can also be set later in Chatbot Settings).
+2. Run **one command** to generate strong secrets, push `hrms-secrets` + `ghcr-secret` into Kubernetes, deploy all pods/PVCs across your 3 machines, initialize PostgreSQL & OpenSearch, **and automatically provision + verify OAuth 2.0 for the MCP AI Chatbot**:
+
+```bash
+npm run k8s:deploy
+```
+
+Check all 3 machines, pods, and Ingress routes:
+```bash
+npm run k8s:status
+```
+
+### Step 4 — Open Your Apps (HTTP Mode)
+
+- **Main HRMS Website:** `http://<M1_IP>` (routed by Traefik Ingress on port 80)
+- **MCP AI Chatbot UI:** `http://<M1_IP>:30001` (or `http://ai.hrms.local` if mapped in `/etc/hosts` or DNS)
+- **Check / Test OAuth inside Website UI:**
+  1. Log in as `SUPER_ADMIN` (`superadmin@hrms.local` / `Super@123`).
+  2. Go to **Settings → AI / MCP** and click **Test OAuth Setup** — it should report **Active · 25 scopes**.
+  3. Toggle **MCP AI Chatbot Integration** to **Active (Enabled)** and click **Save** (or `npm run k8s:deploy` already enables it automatically!).
+
+> **OAuth Troubleshooting in 1 Command:** If you ever rotate `MCP_OAUTH_CLIENT_SECRET` or hit an HTTP 401 OAuth error from the AI chatbot, run:
+> ```bash
+> npm run k8s:sync-oauth
+> ```
+> This syncs `hrms-secrets` → PostgreSQL `OAuthClient`, verifies `POST /api/oauth/token` returns `HTTP 200 OK`, and restarts `mcp-server`.
+
+---
+
+### Step 5 — Switching From HTTP (Current) to HTTPS (Later)
+
+By default, the app starts in **HTTP mode** (`appProtocol: "http"`, `COOKIE_SECURE: "false"`) so logins and cookies work over plain LAN IPs without TLS errors. When you add a domain + TLS certificate later:
+
+1. In the Website UI: **Settings → Security → Transport Protocol**, select **HTTPS (`https://`)**, set your `Public Base URL` (e.g. `https://hrms.yourcompany.com`), and click **Save**.
+2. Update the Kubernetes `ConfigMap` and apply the TLS Ingress:
+   ```bash
+   kubectl -n hrms create secret tls hrms-tls --cert=website/certs/server.crt --key=website/certs/server.key
+   kubectl -n hrms patch configmap hrms-config --type merge -p '{"data":{"APP_PROTOCOL":"https","COOKIE_SECURE":"true"}}'
+   # Edit hosts in k8s/ingress-https.yaml first, then apply:
+   kubectl apply -f k8s/ingress-https.yaml
+   kubectl -n hrms rollout restart deploy/web-service
+   ```
+
+---
+
 ## Docker Swarm Production Deployment
 
 Swarm stack files are located in `website/Docker/orchestration/`:

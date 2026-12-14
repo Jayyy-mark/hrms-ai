@@ -25,9 +25,18 @@ function resolveCorsOrigin(req: NextRequest): string | null {
   const origin = req.headers.get("origin")?.trim().replace(/\/+$/, "");
   if (!origin) return null;
 
-  // Same-origin requests are always allowed
+  // Same-origin requests are always allowed (direct or behind K8s Ingress / Nginx proxy)
   const reqOrigin = req.nextUrl.origin.replace(/\/+$/, "");
   if (origin === reqOrigin) return origin;
+
+  const forwardedHost = (req.headers.get("x-forwarded-host") ?? req.headers.get("host"))?.split(",")[0]?.trim();
+  if (forwardedHost) {
+    const forwardedProto = (
+      req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+      req.nextUrl.protocol.replace(":", "")
+    ).toLowerCase();
+    if (origin === `${forwardedProto}://${forwardedHost}`) return origin;
+  }
 
   const allowed = getAllowedOrigins();
   if (allowed.has(origin)) return origin;
@@ -35,11 +44,15 @@ function resolveCorsOrigin(req: NextRequest): string | null {
   return null;
 }
 
-function applySecurityHeaders(res: NextResponse) {
+function applySecurityHeaders(res: NextResponse, req: NextRequest) {
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (proto === "https" || req.nextUrl.protocol === "https:") {
+    res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
 }
 
 export default async function proxy(req: NextRequest) {
@@ -74,7 +87,7 @@ export default async function proxy(req: NextRequest) {
     for (const [key, value] of Object.entries(corsHeaders)) {
       res.headers.set(key, value);
     }
-    applySecurityHeaders(res);
+    applySecurityHeaders(res, req);
     return res;
   }
 
@@ -92,7 +105,7 @@ export default async function proxy(req: NextRequest) {
   }
 
   const res = NextResponse.next();
-  applySecurityHeaders(res);
+  applySecurityHeaders(res, req);
   return res;
 }
 

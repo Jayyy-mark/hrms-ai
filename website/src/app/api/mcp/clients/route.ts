@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireAuth, logAudit, getTrustedClientIp } from "@/lib/auth";
 import { ALL_MCP_SCOPES } from "@/lib/mcp-oauth";
 import { cacheDel } from "@/lib/redis";
-import { updateSettings } from "@/lib/settings";
+import { getSettings, updateSettings } from "@/lib/settings";
 
 export async function GET() {
   const { error } = await requireAuth(["SUPER_ADMIN"]);
@@ -35,6 +35,39 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   const action = String(body?.action ?? "create");
+
+  // Quick 1-click OAuth readiness check (does not rotate or alter secrets)
+  if (action === "test_oauth") {
+    const targetClientId = String(body?.clientId ?? "hr-mcp-production").trim();
+    const [settings, client] = await Promise.all([
+      getSettings(),
+      db.oAuthClient.findUnique({
+        where: { clientId: targetClientId },
+        select: { clientId: true, isActive: true, scopes: true, lastUsedAt: true },
+      }),
+    ]);
+    const mcpEnabled = settings.mcpEnabled === "true";
+    const clientExists = Boolean(client);
+    const clientActive = Boolean(client?.isActive);
+    const scopesCount = client?.scopes ? client.scopes.split(/\s+/).filter(Boolean).length : 0;
+    const ok = mcpEnabled && clientExists && clientActive && scopesCount > 0;
+    const message = !clientExists
+      ? `OAuth client "${targetClientId}" is not provisioned in PostgreSQL yet. Run \`npm run setup:oauth\` (or \`npm run k8s:sync-oauth\`) or Issue a secret below.`
+      : !clientActive
+        ? `OAuth client "${targetClientId}" exists but is inactive.`
+        : !mcpEnabled
+          ? `OAuth client "${targetClientId}" is ready (${scopesCount} scopes), but MCP AI toggle is currently Maintenance (Off). Save with Active (Enabled) to allow tokens.`
+          : `OAuth 2.0 ready: "${targetClientId}" is active with ${scopesCount} scopes.`;
+    return NextResponse.json({
+      ok,
+      mcpEnabled,
+      clientExists,
+      clientActive,
+      scopesCount,
+      lastUsedAt: client?.lastUsedAt ?? null,
+      message,
+    });
+  }
 
   // Quick toggle for master MCP kill switch from Website Settings
   if (action === "toggle_mcp") {

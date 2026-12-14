@@ -10,6 +10,14 @@ export async function GET() {
   return NextResponse.json({ settings });
 }
 
+const SUPER_ADMIN_ONLY_KEYS = new Set([
+  "appProtocol",
+  "publicBaseUrl",
+  "mcpEnabled",
+  "mcpMaintenanceMessage",
+  "mcpChatbotUrl",
+]);
+
 export async function PUT(req: NextRequest) {
   const { session, error } = await requireAuth(["SUPER_ADMIN", "ADMIN"]);
   if (error) return error;
@@ -22,6 +30,17 @@ export async function PUT(req: NextRequest) {
   const clean: Record<string, string> = {};
   for (const [k, v] of Object.entries(body.settings)) {
     if (typeof v === "string" && v.length <= 5000) clean[k] = v;
+  }
+
+  if (Object.keys(clean).some((k) => SUPER_ADMIN_ONLY_KEYS.has(k)) && session!.role !== "SUPER_ADMIN") {
+    return NextResponse.json(
+      { error: "Only SUPER_ADMIN may modify transport protocol or MCP integration settings." },
+      { status: 403 }
+    );
+  }
+
+  if ("appProtocol" in clean && clean.appProtocol !== "http" && clean.appProtocol !== "https") {
+    return NextResponse.json({ error: "appProtocol must be 'http' or 'https'" }, { status: 400 });
   }
 
   const settings = await updateSettings(clean);

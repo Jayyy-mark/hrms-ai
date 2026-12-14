@@ -34,6 +34,11 @@ import {
   RotateCcw,
   Bot,
   KeyRound,
+  Copy,
+  AlertTriangle,
+  Activity,
+  Lock,
+  Unlock,
 } from "lucide-react";
 
 type Settings = Record<string, string>;
@@ -714,8 +719,10 @@ export function SettingsClient({ initialSettings, canEdit }: { initialSettings: 
             {field("mcpChatbotUrl", "Chatbot UI URL (Optional)", "http://localhost:3001")}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <McpOAuthRotateButton disabled={!canEdit} />
+          <div className="pt-2">
+            <McpOAuthPanel disabled={!canEdit} />
+          </div>
+          <div className="flex justify-end">
             <SaveButton
               label="mcp"
               keys={["mcpEnabled", "mcpMaintenanceMessage", "mcpChatbotUrl"]}
@@ -725,18 +732,132 @@ export function SettingsClient({ initialSettings, canEdit }: { initialSettings: 
         </div>
       </TabsContent>
 
-      {/* ── Security: change password ── */}
+      {/* ── Security: transport protocol (HTTP/HTTPS) & change password ── */}
       <TabsContent value="security" className="space-y-6">
+        <div className="glass-card rounded-xl p-6 space-y-5">
+          <div>
+            <h3 className="font-semibold flex items-center gap-2">
+              {(d.appProtocol ?? "http") === "https" ? (
+                <Lock className="h-4 w-4 text-emerald-500" />
+              ) : (
+                <Unlock className="h-4 w-4 text-amber-500" />
+              )}
+              Transport Protocol (HTTP / HTTPS)
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Choose whether the website runs over plain HTTP (for internal LAN, testing, or initial Kubernetes setup) or HTTPS (production TLS). This controls session cookie security flags automatically.
+            </p>
+          </div>
+
+          <RadioGroup
+            value={d.appProtocol ?? "http"}
+            onValueChange={(v) => set("appProtocol", v)}
+            disabled={!canEdit}
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            <label
+              htmlFor="proto-http"
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
+                (d.appProtocol ?? "http") === "http" ? "border-primary bg-accent/60" : "hover:border-primary/40"
+              }`}
+            >
+              <RadioGroupItem value="http" id="proto-http" className="mt-0.5" />
+              <div>
+                <p className="text-sm font-medium">HTTP (`http://`)</p>
+                <p className="text-xs text-muted-foreground">
+                  Disables `Secure` flag on session cookies so logins work without TLS certificates (LAN / staging / initial K8s).
+                </p>
+              </div>
+            </label>
+            <label
+              htmlFor="proto-https"
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
+                d.appProtocol === "https" ? "border-primary bg-accent/60" : "hover:border-primary/40"
+              }`}
+            >
+              <RadioGroupItem value="https" id="proto-https" className="mt-0.5" />
+              <div>
+                <p className="text-sm font-medium">HTTPS (`https://`)</p>
+                <p className="text-xs text-muted-foreground">
+                  Enforces `Secure` cookies (recommended for public production behind TLS Ingress or Nginx SSL).
+                </p>
+              </div>
+            </label>
+          </RadioGroup>
+
+          {(d.appProtocol ?? "http") === "http" && (
+            <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                HTTP mode is active. Safe for local/private networks and initial Kubernetes testing; switch to <strong>HTTPS</strong> and enable TLS Ingress (`k8s/ingress-https.yaml`) before exposing to the public internet.
+              </span>
+            </div>
+          )}
+
+          <div className="max-w-lg">
+            {field("publicBaseUrl", "Public Base URL (Optional)", "http://192.168.1.10 or https://hrms.company.com")}
+          </div>
+
+          <div className="flex justify-end">
+            <SaveButton
+              label="transport"
+              keys={["appProtocol", "publicBaseUrl"]}
+              section="Transport Protocol"
+            />
+          </div>
+        </div>
+
         <ChangePasswordCard />
       </TabsContent>
     </Tabs>
   );
 }
 
-function McpOAuthRotateButton({ disabled }: { disabled: boolean }) {
+type OAuthTestStatus = {
+  ok: boolean;
+  mcpEnabled: boolean;
+  clientExists: boolean;
+  clientActive: boolean;
+  scopesCount: number;
+  lastUsedAt: string | null;
+  message: string;
+};
+
+function McpOAuthPanel({ disabled }: { disabled: boolean }) {
   const { toast } = useToast();
   const [rotating, setRotating] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [issuedSecret, setIssuedSecret] = useState<string | null>(null);
+  const [status, setStatus] = useState<OAuthTestStatus | null>(null);
+
+  async function checkStatus(showToast = false) {
+    setTesting(true);
+    try {
+      const res = await fetch("/api/mcp/clients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test_oauth", clientId: "hr-mcp-production" }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setStatus(data);
+        if (showToast) {
+          toast({
+            title: data.ok ? "OAuth 2.0 Ready" : "OAuth Attention Needed",
+            description: data.message,
+            variant: data.ok ? "default" : "destructive",
+          });
+        }
+      }
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  useEffect(() => {
+    void checkStatus(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function rotate() {
     setRotating(true);
@@ -752,22 +873,85 @@ function McpOAuthRotateButton({ disabled }: { disabled: boolean }) {
         return;
       }
       setIssuedSecret(data.clientSecret ?? null);
-      toast({ title: "OAuth Secret Issued", description: "Copy it now — it will not be shown again." });
+      toast({ title: "OAuth Secret Issued", description: "Copy it into .env / Kubernetes secrets or run `npm run k8s:sync-oauth`." });
+      void checkStatus(false);
     } finally {
       setRotating(false);
     }
   }
 
+  function copyText(text: string, label: string) {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Copied", description: `${label} copied to clipboard.` });
+  }
+
   return (
-    <div className="space-y-2">
-      <Button type="button" variant="outline" size="sm" onClick={rotate} disabled={disabled || rotating}>
-        {rotating ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <KeyRound className="mr-2 h-3.5 w-3.5" />}
-        Issue / Rotate MCP OAuth Secret
-      </Button>
+    <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <KeyRound className="h-4 w-4 text-primary" />
+          <span>MCP OAuth 2.0 Client (`hr-mcp-production`)</span>
+          {status && (
+            <span
+              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                status.ok
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              }`}
+            >
+              {status.ok ? `Active · ${status.scopesCount} scopes` : status.clientExists ? "Needs MCP Enabled" : "Not Provisioned"}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => checkStatus(true)} disabled={testing}>
+            {testing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Activity className="mr-2 h-3.5 w-3.5" />}
+            Test OAuth Setup
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={rotate} disabled={disabled || rotating}>
+            {rotating ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <KeyRound className="mr-2 h-3.5 w-3.5" />}
+            Issue / Rotate OAuth Secret
+          </Button>
+        </div>
+      </div>
+
+      {status && (
+        <p className="text-xs text-muted-foreground">
+          {status.message}
+          {status.lastUsedAt ? ` · Last token issued: ${new Date(status.lastUsedAt).toLocaleString()}` : ""}
+        </p>
+      )}
+
+      {!issuedSecret && (
+        <p className="text-[11px] text-muted-foreground">
+          Tip: If you deploy via <code className="rounded bg-muted px-1">npm run k8s:deploy</code> or <code className="rounded bg-muted px-1">npm run setup:all</code>, OAuth credentials are synced automatically — you only need &ldquo;Issue / Rotate&rdquo; when rotating secrets manually.
+        </p>
+      )}
+
       {issuedSecret && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
-          <p className="font-semibold text-amber-700 dark:text-amber-300">Save this secret once (client_id: hr-mcp-production):</p>
-          <code className="mt-1 block break-all font-mono text-[11px]">{issuedSecret}</code>
+        <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-xs">
+          <p className="font-semibold text-amber-800 dark:text-amber-300">
+            Save this secret once and update your deployment (`mcp-server` / Kubernetes `hrms-secrets`):
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 break-all rounded bg-background/80 p-2 font-mono text-[11px]">
+              MCP_OAUTH_CLIENT_ID=hr-mcp-production{"\n"}MCP_OAUTH_CLIENT_SECRET={issuedSecret}
+            </code>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 shrink-0"
+              onClick={() =>
+                copyText(
+                  `MCP_OAUTH_CLIENT_ID=hr-mcp-production\nMCP_OAUTH_CLIENT_SECRET=${issuedSecret}`,
+                  "OAuth env snippet"
+                )
+              }
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       )}
     </div>

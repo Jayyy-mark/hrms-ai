@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot-ui
+  namespace: hrms
+  labels:
+    app: chatbot-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chatbot-ui
+  template:
+    metadata:
+      labels:
+        app: chatbot-ui
+        hrms-tier: app
+    spec:
+      nodeSelector:
+        hrms-role: control-core
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: chatbot-ui
+          image: ghcr.io/jayyy-mark/hrms-chatbot-ui:1.0.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3001
+              name: http
+          env:
+            - name: NODE_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: NODE_ENV
+            - name: PORT
+              value: "3001"
+            - name: HOSTNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: HOSTNAME
+            - name: HRMS_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: HRMS_API_URL
+            - name: MCP_SERVER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: MCP_SERVER_URL
+            - name: NEXT_PUBLIC_HRMS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: NEXT_PUBLIC_HRMS_URL
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3001
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3001
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+
+#<!--==============================
+# INTERNAL SERVICE
+#================================-->
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-ui
+  namespace: hrms
+spec:
+  type: ClusterIP
+  selector:
+    app: chatbot-ui
+  ports:
+    - port: 3001
+      targetPort: 3001
+      name: http
+---
+# NodePort 30001 lets you access Chatbot UI over HTTP via http://<any-node-ip>:30001 without needing DNS
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-ui-nodeport
+  namespace: hrms
+spec:
+  type: NodePort
+  selector:
+    app: chatbot-ui
+  ports:
+    - port: 3001
+      targetPort: 3001
+      nodePort: 30001
+      name: http

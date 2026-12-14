@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hrms
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - redis.yaml
+  - minio.yaml
+  - opensearch.yaml
+  - qdrant.yaml
+  - web-service.yaml
+  - mcp-server.yaml
+  - chatbot-ui.yaml
+  - ingress-http.yaml
+  - network-policy.yaml

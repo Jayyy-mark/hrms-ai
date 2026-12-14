@@ -1,0 +1,153 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server
+  namespace: hrms
+  labels:
+    app: mcp-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-server
+  template:
+    metadata:
+      labels:
+        app: mcp-server
+        hrms-tier: ai
+    spec:
+      nodeSelector:
+        hrms-role: worker-ai
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: mcp-server
+          image: ghcr.io/jayyy-mark/hrms-mcp:1.0.0
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: APP_ENV
+            - name: HR_API_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: HR_API_BASE_URL
+            - name: OAUTH_TOKEN_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: OAUTH_TOKEN_URL
+            - name: OAUTH_VERIFY_TLS
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: OAUTH_VERIFY_TLS
+            - name: QDRANT_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: QDRANT_URL
+            - name: QDRANT_COLLECTION
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: QDRANT_COLLECTION
+            - name: DEFAULT_LLM_PROVIDER
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: DEFAULT_LLM_PROVIDER
+            - name: DEFAULT_LLM_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: DEFAULT_LLM_MODEL
+            - name: DEFAULT_EMBEDDING_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: DEFAULT_EMBEDDING_MODEL
+            - name: OAUTH_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_OAUTH_CLIENT_ID
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_OAUTH_CLIENT_SECRET
+            - name: MCP_OAUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_OAUTH_SECRET
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_REDIS_URL
+            - name: QDRANT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: QDRANT_API_KEY
+            - name: AI_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: AI_ENCRYPTION_KEY
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: GEMINI_API_KEY
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: GEMINI_API_KEY
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_DATABASE_URL
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 25
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              cpu: "1500m"
+              memory: 1536Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server
+  namespace: hrms
+spec:
+  type: ClusterIP
+  selector:
+    app: mcp-server
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http

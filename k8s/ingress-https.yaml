@@ -1,0 +1,41 @@
+# Optional HTTPS Production Ingress (NOT applied by default in HTTP mode).
+# Before applying:
+#   1) Create TLS secret `hrms-tls` (or configure cert-manager ClusterIssuer)
+#   2) Switch Website Settings -> Security -> Transport Protocol to HTTPS
+#   3) kubectl patch configmap hrms-config -n hrms --type merge -p '{"data":{"APP_PROTOCOL":"https","COOKIE_SECURE":"true"}}'
+#   4) kubectl apply -f k8s/ingress-https.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hrms-https-ingress
+  namespace: hrms
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  tls:
+    - hosts:
+        - hrms.example.com
+        - ai.hrms.example.com
+      secretName: hrms-tls
+  rules:
+    - host: hrms.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web-service
+                port:
+                  number: 3000
+    - host: ai.hrms.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chatbot-ui
+                port:
+                  number: 3001

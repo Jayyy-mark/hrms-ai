@@ -1,0 +1,95 @@
+# Restricts stateful internal datastores (PostgreSQL, Redis, MinIO, OpenSearch, Qdrant)
+# so only authorized application pods can reach their ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: protect-postgres
+  namespace: hrms
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: web-service
+        - podSelector:
+            matchLabels:
+              app: hrms-bootstrap-job
+        - podSelector:
+            matchLabels:
+              app: mcp-server
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: protect-redis
+  namespace: hrms
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: web-service
+        - podSelector:
+            matchLabels:
+              app: hrms-bootstrap-job
+        - podSelector:
+            matchLabels:
+              app: mcp-server
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: protect-minio-and-opensearch
+  namespace: hrms
+spec:
+  podSelector:
+    matchLabels:
+      hrms-tier: data
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: web-service
+        - podSelector:
+            matchLabels:
+              app: hrms-bootstrap-job
+        - podSelector:
+            matchLabels:
+              app: minio-init
+        - podSelector:
+            matchLabels:
+              app: mcp-server
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: protect-qdrant
+  namespace: hrms
+spec:
+  podSelector:
+    matchLabels:
+      app: qdrant
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: mcp-server
+      ports:
+        - protocol: TCP
+          port: 6333

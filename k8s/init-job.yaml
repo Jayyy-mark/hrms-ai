@@ -1,0 +1,91 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hrms-bootstrap-job
+  namespace: hrms
+spec:
+  ttlSecondsAfterFinished: 600
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: hrms-bootstrap-job
+        hrms-tier: app
+    spec:
+      restartPolicy: OnFailure
+      imagePullSecrets:
+        - name: ghcr-secret
+      containers:
+        - name: bootstrap
+          image: ghcr.io/jayyy-mark/hrms-web:1.0.0
+          imagePullPolicy: Always
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: DATABASE_URL
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: REDIS_URL
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: AUTH_SECRET
+            - name: MCP_OAUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_OAUTH_SECRET
+            - name: AI_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: AI_ENCRYPTION_KEY
+            - name: MCP_OAUTH_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_OAUTH_CLIENT_ID
+            - name: MCP_OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: MCP_OAUTH_CLIENT_SECRET
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: GEMINI_API_KEY
+            - name: OPENSEARCH_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: OPENSEARCH_URL
+            - name: OPENSEARCH_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: hrms-config
+                  key: OPENSEARCH_USERNAME
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hrms-secrets
+                  key: OPENSEARCH_PASSWORD
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "▶ 1/4 Pushing Prisma schema..."
+              bun x prisma@6 db push --skip-generate
+              echo "▶ 2/4 Seeding database..."
+              bun prisma/seed.ts
+              echo "▶ 3/4 Building OpenSearch index..."
+              bun scripts/reindex-search.ts || echo "⚠ OpenSearch not ready yet, skipping index rebuild"
+              echo "▶ 4/4 Provisioning MCP OAuth 2.0 client & default Gemini config..."
+              bun scripts/setup-oauth.ts
+              echo "✅ HRMS Kubernetes bootstrap finished!"

@@ -6,6 +6,8 @@
 !.env.example
 !**/.env.example
 **/.ai_provider_config.json
+k8s/secrets.yaml
+k8s/*-secret.yaml
 
 # ── TLS Certificates & Private Keys ──────────────────────────────────────────
 website/certs/*.key
@@ -55,3 +57,5 @@ bun-debug.log*
 .DS_Store
 Thumbs.db
 .idea/
+
+Docker

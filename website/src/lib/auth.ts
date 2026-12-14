@@ -26,6 +26,22 @@ export function isCookieSecure(): boolean {
 }
 
 /**
+ * Resolve session cookie Secure flag dynamically from Website Settings (`appProtocol`),
+ * falling back cleanly to `COOKIE_SECURE` env / `NODE_ENV` if settings are unavailable.
+ */
+export async function resolveCookieSecure(): Promise<boolean> {
+  try {
+    const settings = await getSettings();
+    const proto = settings.appProtocol?.trim().toLowerCase();
+    if (proto === "http") return false;
+    if (proto === "https") return true;
+  } catch {
+    // Fall back to environment configuration if DB is unreachable
+  }
+  return isCookieSecure();
+}
+
+/**
  * Extract the real client IP cleanly behind Nginx (prefers X-Real-IP set from $remote_addr,
  * falls back to the rightmost untrusted hop or first entry in X-Forwarded-For).
  */
@@ -160,7 +176,7 @@ export async function setSessionCookie(payload: SessionPayload): Promise<string>
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: isCookieSecure(),
+    secure: await resolveCookieSecure(),
     maxAge: SESSION_MAX_AGE,
     path: "/",
   });
@@ -182,7 +198,7 @@ export async function clearSessionCookie() {
   store.set(SESSION_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: isCookieSecure(),
+    secure: await resolveCookieSecure(),
     maxAge: 0,
     path: "/",
   });

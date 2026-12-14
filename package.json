@@ -41,6 +41,12 @@
     "wsl:logs": "node scripts/system-cli.mjs logs --target wsl",
     "wsl:init-db": "node scripts/system-cli.mjs init-db --target wsl",
 
+    "k8s:build-push": "node scripts/k8s-cli.mjs build-push",
+    "k8s:secrets": "node scripts/k8s-cli.mjs secrets",
+    "k8s:deploy": "node scripts/k8s-cli.mjs deploy",
+    "k8s:sync-oauth": "node scripts/k8s-cli.mjs sync-oauth",
+    "k8s:status": "node scripts/k8s-cli.mjs status",
+
     "test:website": "cd website && bun test tests/security-rbac.test.ts",
     "test:mcp": "cd mcp-server && python -m unittest tests/test_security_and_agent.py -v",
     "test:mobile": "cd mobile && bun run typecheck",

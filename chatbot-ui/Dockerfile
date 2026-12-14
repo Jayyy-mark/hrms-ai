@@ -3,7 +3,8 @@ WORKDIR /app
 
 FROM base AS deps
 COPY package.json bun.lock* ./
-RUN bun install
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --network-concurrency=8
 
 FROM deps AS builder
 ENV NODE_OPTIONS="--max-old-space-size=2048"

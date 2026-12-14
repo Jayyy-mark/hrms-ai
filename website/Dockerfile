@@ -10,7 +10,8 @@ WORKDIR /app
 FROM base AS deps
 COPY package.json bun.lock ./
 COPY prisma ./prisma
-RUN bun install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --network-concurrency=8
 
 # ============================
 # Stage 3: Build Application
